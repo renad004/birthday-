@@ -5,12 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Happy birthday</title>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #0c1440; }
+  html, body { margin: 0; height: 100%; overflow: hidden;
+    background: linear-gradient(#02030a, #0a1030 70%, #1a1a3a); }
   canvas { display: block; width: 100%; height: 100%; touch-action: manipulation; }
   h1 {
-    position: fixed; inset: 38% 16px auto; margin: 0; text-align: center;
-    font: 700 clamp(2rem, 9vw, 5rem)/1.2 Georgia, serif;
-    color: #ffe9a8; text-shadow: 0 0 18px #ff9f43; pointer-events: none;
+    position: fixed; inset: 40% 16px auto; margin: 0; text-align: center;
+    font: italic 400 clamp(2rem, 8vw, 4.5rem)/1.3 Georgia, serif;
+    color: rgba(255, 244, 220, 0.6);
+    text-shadow: 0 4px 14px rgba(0,0,0,0.8), 0 0 30px rgba(255,190,110,0.35);
+    pointer-events: none;
   }
 </style>
 </head>
@@ -20,44 +23,64 @@
 <script>
 const c = document.getElementById('sky');
 const x = c.getContext('2d');
-const colors = ['#ff5d8f', '#ffd166', '#4ee1ff', '#8cff66', '#c28bff'];
-let sparks = [];
+let rockets = [], sparks = [];
 
 function resize() { c.width = innerWidth; c.height = innerHeight; }
 addEventListener('resize', resize);
 resize();
 
-// طرطيعة واحدة: 80 شرارة تنتشر من نقطة
-function boom(px, py) {
-  const color = colors[Math.floor(Math.random() * colors.length)];
-  for (let i = 0; i < 80; i++) {
-    const angle = Math.random() * Math.PI * 2;
-    const speed = Math.random() * 5 + 1;
-    sparks.push({ x: px, y: py, vx: Math.cos(angle) * speed,
-                  vy: Math.sin(angle) * speed, life: 1, color });
+// صاروخ يطلع من تحت لين يوصل الهدف
+function launch(tx, ty) {
+  rockets.push({ x: tx, y: c.height, ty, hue: Math.random() * 360 });
+}
+
+function explode(r) {
+  for (let i = 0; i < 160; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const v = Math.sqrt(Math.random()) * 6;
+    sparks.push({ x: r.x, y: r.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+                  life: 1, fade: 0.007 + Math.random() * 0.01, hue: r.hue });
   }
 }
 
+function line(x1, y1, x2, y2, color) {
+  x.strokeStyle = color;
+  x.beginPath(); x.moveTo(x1, y1); x.lineTo(x2, y2); x.stroke();
+}
+
 function draw() {
-  x.globalAlpha = 0.2;
-  x.fillStyle = '#0c1440';
+  // نمسح شوي من الرسم القديم عشان يبقى ذيل
+  x.globalCompositeOperation = 'destination-out';
+  x.fillStyle = 'rgba(0,0,0,0.22)';
   x.fillRect(0, 0, c.width, c.height);
+  x.globalCompositeOperation = 'lighter';   // توهج
+  x.lineWidth = 2;
+
+  for (const r of rockets) {
+    const old = r.y;
+    r.y -= Math.max((r.y - r.ty) * 0.035, 3);
+    line(r.x, old + 8, r.x, r.y, 'rgba(255,210,150,0.9)');
+    if (r.y <= r.ty) { explode(r); r.done = true; }
+  }
+  rockets = rockets.filter(r => !r.done);
+
   for (const s of sparks) {
-    s.x += s.vx;
-    s.y += s.vy;
-    s.vy += 0.04;      // الجاذبية
-    s.life -= 0.012;   // تختفي شوي شوي
-    x.globalAlpha = Math.max(s.life, 0);
-    x.fillStyle = s.color;
-    x.fillRect(s.x, s.y, 3, 3);
+    const px = s.x, py = s.y;
+    s.vx *= 0.97; s.vy = s.vy * 0.97 + 0.05;  // هواء وجاذبية
+    s.x += s.vx; s.y += s.vy;
+    s.life -= s.fade;
+    const light = s.life > 0.8 ? 90 : 62;      // أبيض أول الانفجار
+    if (s.life > 0.35 || Math.random() > 0.4)  // وميض بالآخر
+      line(px, py, s.x, s.y, `hsla(${s.hue},100%,${light}%,${Math.max(s.life, 0)})`);
   }
   sparks = sparks.filter(s => s.life > 0);
   requestAnimationFrame(draw);
 }
 
-const random = () => boom(Math.random() * c.width, Math.random() * c.height * 0.6);
-setInterval(random, 700);                              // طرطيعة كل 0.7 ثانية
-c.addEventListener('pointerdown', e => boom(e.clientX, e.clientY)); // وبلمسة منك
+const random = () => launch(c.width * (0.1 + Math.random() * 0.8),
+                            c.height * (0.1 + Math.random() * 0.4));
+setInterval(random, 900);
+c.addEventListener('pointerdown', e => launch(e.clientX, e.clientY));
 random();
 draw();
 </script>
